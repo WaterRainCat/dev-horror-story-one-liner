@@ -20,15 +20,8 @@ LINE = (
 MAX_CHARS = 200
 
 
-def validate(line: str) -> None:
-    """Check the entry line against the competition rules.
-
-    Format gates: non-blank, single line, 1-200 characters (the gate),
-    UTF-8 encodable. Story gates: the line must be a single sentence --
-    one terminal period, no sentence break (". ") inside, no other
-    sentence terminator -- written in plain English and family friendly
-    (no profanity).
-    """
+def _check_format(line: str) -> None:
+    """Format gates: non-blank, single line, 1-200 characters, UTF-8."""
     if not line or not line.strip():
         raise ValueError("entry line must not be blank")
     if "\n" in line or "\r" in line:
@@ -46,17 +39,54 @@ def validate(line: str) -> None:
             "entry is too short to hold a horror story "
             f"({len(line.split())} words)"
         )
+    if not all(ord(ch) < 128 for ch in line):
+        raise ValueError("entry must be plain ASCII English")
+    if "  " in line:
+        raise ValueError("entry must not contain double spaces")
+
+
+def _check_single_sentence(line: str) -> None:
+    """Single-sentence gate: exactly one period, the terminal one."""
     if not line.endswith(".") or line.endswith(".."):
         raise ValueError("entry must end with a single terminal period")
+    if line.count(".") != 1:
+        raise ValueError("entry must contain exactly one period")
     body = line[:-1]  # strip the terminal period
     if ". " in body or "!" in line or "?" in line:
         raise ValueError("entry must be a single sentence")
-    if not all(ord(ch) < 128 for ch in line):
-        raise ValueError("entry must be plain ASCII English")
+
+
+def _check_horror(line: str) -> None:
+    """Story gates: family friendly, and a real dev nightmare — a Friday
+    deploy whose only backup was destroyed by the narrator's own hand."""
     banned = {"damn", "hell", "shit", "fuck", "bitch", "crap"}
     words = {w.strip(".,'\"").lower() for w in line.split()}
     if words & banned:
         raise ValueError("entry must be family friendly")
+    lowered = line.lower()
+    if "friday" not in lowered or "backup" not in lowered:
+        raise ValueError(
+            "entry must name the nightmare (a Friday deploy, its backup)"
+        )
+    if "wiped" not in lowered:
+        raise ValueError(
+            "entry must land the self-inflicted payoff (the backup wiped)"
+        )
+
+
+def validate(line: str) -> None:
+    """Check the entry line against the competition rules.
+
+    Format gates: non-blank, single line, 1-200 characters (the gate),
+    UTF-8 encodable. Story gates: the line must be a single sentence --
+    one terminal period, no sentence break (". ") inside, no other
+    sentence terminator -- written in plain English and family friendly
+    (no profanity), and must name a real dev nightmare: a Friday deploy
+    whose only backup was wiped by the narrator.
+    """
+    _check_format(line)
+    _check_single_sentence(line)
+    _check_horror(line)
 
 
 def main() -> int:
